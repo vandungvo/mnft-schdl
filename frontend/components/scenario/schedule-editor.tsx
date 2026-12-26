@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, Loader2, Lock, LockOpen, Redo2, RotateCcw, Save, Sparkles, Undo2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Clock, Info, Loader2, Lock, LockOpen, Redo2, RotateCcw, Save, Sparkles, Undo2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { Field, Hint, Panel } from "@/components/blocks";
@@ -194,8 +194,12 @@ export function ScheduleEditor({ ctx, base, onCancel, onSaved, onQueued }: {
     const wanted = selected ? plan.notBefore[selected] : undefined;
     if (!sel || wanted == null || !result?.valid || preview.isFetching || sel.block_start - wanted < 15) return null;
     const before = operations.find((op) => op.machine === sel.machine && op.lot !== sel.lot && op.end === sel.block_start);
+    // A run never spans a shift break. Blame the break only when it alone explains the wait: dropped at that time, the run would have run into it.
+    const day = Math.floor(sel.block_start / 1440) * 1440;
+    const pause = sel.shift ? Object.values(input.shift_template).flatMap((shift) => shift.breaks ?? []).map(([a, b]) => [day + a, day + b] as const)
+      .find(([a, b]) => b === sel.block_start && wanted < b && wanted + sel.end - sel.block_start > a) : undefined;
     const was = original(sel.lot);
-    return { op: sel, wanted, before, unmoved: Boolean(was && was.machine === sel.machine && was.block_start === sel.block_start) };
+    return { op: sel, wanted, before, pause, from: was?.machine ?? sel.machine, unmoved: Boolean(was && was.machine === sel.machine && was.block_start === sel.block_start) };
   })();
   // Shifts the edit closes or opens: usually where its cost change comes from.
   const shiftChanges = useMemo(() => {
@@ -335,19 +339,25 @@ function EditSummary({ checking, valid, delta }: { checking: boolean; valid: boo
   );
 }
 
-/** Why a dropped run did not land where it was dropped (the planner picks machine and order, the system the time). */
-function SlipNote({ op, wanted, before, unmoved, origin }: { op: ScheduleOperation; wanted: number; before: ScheduleOperation | undefined; unmoved: boolean; origin: string }) {
+/** Why a dropped run did not land where it was dropped (the planner picks machine and order, the system the time).
+    A warning only when the run is back where it was; otherwise the move worked and this is just its real start. */
+function SlipNote({ op, wanted, before, pause, from, unmoved, origin }: {
+  op: ScheduleOperation; wanted: number; before: ScheduleOperation | undefined; pause: readonly [number, number] | undefined; from: string; unmoved: boolean; origin: string;
+}) {
   const { t } = useI18n();
   const at = formatClock(origin, op.block_start);
   const drop = formatClock(origin, wanted);
+  const Icon = unmoved ? AlertTriangle : Info;
   return (
-    <p className="flex items-start gap-1.5 text-xs text-warning" role="status">
-      <AlertTriangle className="mt-px size-3.5 shrink-0" />
+    <p className={cn("flex items-start gap-1.5 text-xs", unmoved ? "text-warning" : "text-muted-foreground")} role="status">
+      <Icon className="mt-px size-3.5 shrink-0" />
       <span>
         {unmoved ? t(`${op.lot} vẫn ở chỗ cũ: không thể bắt đầu lúc ${drop}, sớm nhất là ${at}.`, `${op.lot} stays where it was: it cannot start at ${drop}, the earliest is ${at}.`)
-          : t(`${op.lot} được xếp lúc ${at}: không thể bắt đầu lúc ${drop}.`, `${op.lot} was placed at ${at}: it cannot start at ${drop}.`)}{" "}
-        {before ? t(`${op.machine} đang bận chạy ${before.lot} tới lúc đó.`, `${op.machine} is busy with ${before.lot} until then.`)
-          : t("Lượt này phải chờ bán thành phẩm, khuôn, chỗ trong kho hoặc một ca đủ dài.", "It has to wait for semi-finished stock, a mold, warehouse space or a shift it fits in.")}
+          : op.machine !== from ? t(`Đã chuyển ${op.lot} sang ${op.machine}, bắt đầu lúc ${at} thay vì ${drop}.`, `${op.lot} moved to ${op.machine}, starting at ${at} instead of ${drop}.`)
+            : t(`Đã dời ${op.lot}, bắt đầu lúc ${at} thay vì ${drop}.`, `${op.lot} moved, starting at ${at} instead of ${drop}.`)}{" "}
+        {pause ? t(`${formatHour(origin, pause[0])}–${formatHour(origin, pause[1])} là giờ nghỉ ca, lượt chạy không vắt qua được.`, `${formatHour(origin, pause[0])}–${formatHour(origin, pause[1])} is a shift break, and a run cannot span it.`)
+          : before ? t(`${op.machine} đang bận chạy ${before.lot} tới lúc đó.`, `${op.machine} is busy with ${before.lot} until then.`)
+            : t("Lượt này phải chờ bán thành phẩm, khuôn, chỗ trong kho hoặc một ca đủ dài.", "It has to wait for semi-finished stock, a mold, warehouse space or a shift it fits in.")}
       </span>
     </p>
   );
