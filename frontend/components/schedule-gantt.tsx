@@ -241,13 +241,15 @@ export function ScheduleGantt({ operations, input, origin, horizon, deliveries, 
   for (let t = 0; t <= days * 1440; t += tick) ticks.push(t);
 
   // Drag: where the bar would land (row under the pointer, start snapped to 15 minutes).
-  const target = drag ? (() => {
-    const row = Math.min(machines.length - 1, Math.max(0, drag.row + Math.round(drag.dy / ROW)));
-    const minute = Math.max(0, Math.round((drag.op.block_start + drag.dx / scale) / SNAP) * SNAP);
+  const landing = (at: NonNullable<typeof drag>) => {
+    const row = Math.min(machines.length - 1, Math.max(0, at.row + Math.round(at.dy / ROW)));
+    const minute = Math.max(0, Math.round((at.op.block_start + at.dx / scale) / SNAP) * SNAP);
     const machine = machines[row];
-    return { row, minute, machine, ok: edit?.canDrop(drag.op.lot, machine) ?? false };
-  })() : null;
-  const dragging = Boolean(drag && Math.abs(drag.dx) + Math.abs(drag.dy) >= DRAG_THRESHOLD);
+    return { row, minute, machine, ok: edit?.canDrop(at.op.lot, machine) ?? false };
+  };
+  const isDrag = (at: typeof drag) => Boolean(at && Math.abs(at.dx) + Math.abs(at.dy) >= DRAG_THRESHOLD);
+  const target = drag ? landing(drag) : null;
+  const dragging = isDrag(drag);
   function startDrag(event: PointerEvent<SVGGElement>, op: ScheduleOperation) {
     if (!edit || event.button !== 0) return;
     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
@@ -257,10 +259,13 @@ export function ScheduleGantt({ operations, input, origin, horizon, deliveries, 
   function moveDrag(event: PointerEvent<SVGSVGElement>) {
     if (drag) setDrag({ ...drag, dx: event.clientX - drag.x0, dy: event.clientY - drag.y0 });
   }
-  function endDrag() {
+  function endDrag(event: PointerEvent<SVGSVGElement>) {
     if (!drag || !edit) return;
-    if (!dragging) edit.onSelect(drag.op.lot);
-    else if (target?.ok && (target.machine !== drag.op.machine || target.minute !== drag.op.block_start)) edit.onDrop(drag.op.lot, target.machine, target.minute);
+    // Where the pointer was released, not where it was at the last render: a quick drag gets ahead of the state.
+    const at = { ...drag, dx: event.clientX - drag.x0, dy: event.clientY - drag.y0 };
+    const drop = landing(at);
+    if (!isDrag(at)) edit.onSelect(at.op.lot);
+    else if (drop.ok && (drop.machine !== at.op.machine || drop.minute !== at.op.block_start)) edit.onDrop(at.op.lot, drop.machine, drop.minute);
     setDrag(null);
   }
 
@@ -320,7 +325,8 @@ export function ScheduleGantt({ operations, input, origin, horizon, deliveries, 
         {legend}
       </div>
       <div ref={scroller} className="overflow-x-auto border-t bg-card" style={{ scrollPaddingLeft: LEFT }} onMouseLeave={() => setTip(null)}>
-        <div className="flex w-max">
+        {/* While editing, no text selection: with a label selected the browser drags the text and cancels ours. */}
+        <div className={cn("flex w-max", edit && "select-none")}>
         {/* Row names stay in view while the chart scrolls sideways; the chart slides underneath them. */}
         <svg width={LEFT} height={height} className="viz sticky left-0 z-10 block shrink-0 border-r bg-card">
           {machines.map((machine, index) => {

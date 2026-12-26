@@ -189,6 +189,14 @@ export function ScheduleEditor({ ctx, base, onCancel, onSaved, onQueued }: {
   const locked = useMemo(() => new Set(plan.locked), [plan.locked]);
 
   const sel = selected ? opOf(selected) : null;
+  // A run dropped where it cannot start slides to its first valid slot, which may be its old place: say so and why.
+  const slip = (() => {
+    const wanted = selected ? plan.notBefore[selected] : undefined;
+    if (!sel || wanted == null || !result?.valid || preview.isFetching || sel.block_start - wanted < 15) return null;
+    const before = operations.find((op) => op.machine === sel.machine && op.lot !== sel.lot && op.end === sel.block_start);
+    const was = original(sel.lot);
+    return { op: sel, wanted, before, unmoved: Boolean(was && was.machine === sel.machine && was.block_start === sel.block_start) };
+  })();
   // Shifts the edit closes or opens: usually where its cost change comes from.
   const shiftChanges = useMemo(() => {
     if (!result?.operations.length) return { closed: [], opened: [] };
@@ -208,7 +216,10 @@ export function ScheduleEditor({ ctx, base, onCancel, onSaved, onQueued }: {
       <EditorBar
         title={<>{t("Đang sửa", "Editing")} <b>{ctx.displayName(base.id)}</b></>}
         dirty={dirty} canUndo={state.past.length > 0} canRedo={state.future.length > 0} canSave={canSave}
-        summary={dirty ? <EditSummary checking={preview.isFetching} valid={result?.valid ?? null} delta={delta} /> : null}
+        summary={dirty ? <div className="grid gap-1">
+          <EditSummary checking={preview.isFetching} valid={result?.valid ?? null} delta={delta} />
+          {slip && <SlipNote {...slip} origin={ctx.origin} />}
+        </div> : null}
         compact={compact} onCompact={setCompact}
         onUndo={undo} onRedo={redo} onReset={() => { setState({ past: [], present: initial, future: [] }); setCompact(false); }}
         canOptimize={canOptimize} onOptimize={() => setOptimizeOpen(true)}
@@ -321,6 +332,24 @@ function EditSummary({ checking, valid, delta }: { checking: boolean; valid: boo
         : valid ? <span className="flex items-center gap-1 text-success"><CheckCircle2 className="size-3.5" />{t("Hợp lệ", "Valid")}</span> : null}
       {parts.length ? parts : valid ? <span className="text-muted-foreground">{t("KPI như bản gốc", "Same KPIs as the original")}</span> : null}
     </span>
+  );
+}
+
+/** Why a dropped run did not land where it was dropped (the planner picks machine and order, the system the time). */
+function SlipNote({ op, wanted, before, unmoved, origin }: { op: ScheduleOperation; wanted: number; before: ScheduleOperation | undefined; unmoved: boolean; origin: string }) {
+  const { t } = useI18n();
+  const at = formatClock(origin, op.block_start);
+  const drop = formatClock(origin, wanted);
+  return (
+    <p className="flex items-start gap-1.5 text-xs text-warning" role="status">
+      <AlertTriangle className="mt-px size-3.5 shrink-0" />
+      <span>
+        {unmoved ? t(`${op.lot} vẫn ở chỗ cũ: không thể bắt đầu lúc ${drop}, sớm nhất là ${at}.`, `${op.lot} stays where it was: it cannot start at ${drop}, the earliest is ${at}.`)
+          : t(`${op.lot} được xếp lúc ${at}: không thể bắt đầu lúc ${drop}.`, `${op.lot} was placed at ${at}: it cannot start at ${drop}.`)}{" "}
+        {before ? t(`${op.machine} đang bận chạy ${before.lot} tới lúc đó.`, `${op.machine} is busy with ${before.lot} until then.`)
+          : t("Lượt này phải chờ bán thành phẩm, khuôn, chỗ trong kho hoặc một ca đủ dài.", "It has to wait for semi-finished stock, a mold, warehouse space or a shift it fits in.")}
+      </span>
+    </p>
   );
 }
 
