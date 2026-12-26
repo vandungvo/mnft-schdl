@@ -21,7 +21,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SkeletonCards } from "@/components/ui-states";
 import { algorithmInfo } from "@/lib/algorithms";
-import { fmtN, hours, isPlannerRun, lateMinutes, opsCost, POLICIES, policyOf, type Alternative, type Delivery, type PolicyKey } from "@/lib/decision";
+import { fmtCost, fmtN, hours, isPlannerRun, lateMinutes, opsCost, POLICIES, policyOf, type Alternative, type Delivery, type PolicyKey } from "@/lib/decision";
 import type { DecisionEntry } from "@/lib/decision-log";
 import { gapText, optimalityGap } from "@/lib/explain";
 import { formatDateTime, solverStatusLabel } from "@/lib/format";
@@ -242,7 +242,7 @@ export function OptionSheet({ ctx, alt, rank, committed, viewingId, onClose, onS
               <Fact label={t("Đúng hạn", "On time")} warn={alt.late > 0}>{ctx.nOrders - alt.late}/{ctx.nOrders}</Fact>
               <Fact label={t("Tổng trễ", "Total lateness")} warn={alt.late > 0}>{hours(lateMinutes(alt, ctx.input))}</Fact>
               <Fact label={t("Thiếu tồn an toàn", "Safety shortfall")} warn={(alt.metrics.safety_shortfall ?? 0) > 0}>{fmtN(alt.metrics.safety_shortfall ?? 0)}</Fact>
-              <Fact label={t("Chi phí vận hành", "Operating cost")}>{fmtN(opsCost(alt, ctx.weights))}</Fact>
+              <Fact label={t("Chi phí vận hành", "Operating cost")}>{fmtCost(opsCost(alt, ctx.weights))}</Fact>
               <Fact label={t("Ca máy mở", "Machine shifts open")}>{alt.shifts.size}</Fact>
               <Fact label={t("Chuẩn bị máy", "Setup")}>{hours(alt.metrics.setup_minutes ?? 0)}</Fact>
             </dl>

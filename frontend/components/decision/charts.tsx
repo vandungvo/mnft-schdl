@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "@/components/i18n-provider";
-import { fmtN, fmtSeconds, opsCost, type Alternative, type HistoryPoint, type Shortlist } from "@/lib/decision";
+import { fmtCost, fmtN, fmtSeconds, opsCost, type Alternative, type HistoryPoint, type Shortlist } from "@/lib/decision";
 import { formatNumber } from "@/lib/format";
 
 function niceTicks(lo: number, hi: number, count: number): number[] {
@@ -71,7 +71,7 @@ export function TradeoffChart({ alternatives, weights, list, current, displayNam
     <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="viz block h-auto w-full" role="group" aria-label={t("Đồ thị đánh đổi giữa chi phí vận hành và thiếu tồn an toàn", "Trade-off between operating cost and safety-stock shortfall")}>
       {niceTicks(x0, x1, narrow ? 3 : 6).map((v) => <g key={`x${v}`}><line x1={X(v)} x2={X(v)} y1={T} y2={H - B} className="grid-line" /><text x={X(v)} y={H - B + 16} textAnchor="middle" className="tick">{xLabel(v)}</text></g>)}
       {niceTicks(0, y1, 5).map((v) => <g key={`y${v}`}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className="grid-line" /><text x={L - 8} y={Y(v) + 4} textAnchor="end" className="tick">{fmtN(v)}</text></g>)}
-      <text x={(L + W - R) / 2} y={H - 8} textAnchor="middle" className="axis">{relative ? t(`Chi phí vận hành, so với lịch rẻ nhất (${fmtN(minX)}) — chênh chưa tới 1%`, `Operating cost vs the cheapest schedule (${fmtN(minX)}) — under 1% apart`) : t("Chi phí vận hành", "Operating cost")} →</text>
+      <text x={(L + W - R) / 2} y={H - 8} textAnchor="middle" className="axis">{relative ? t(`Chi phí vận hành, so với lịch rẻ nhất (${fmtN(minX)}) — chênh chưa tới 1%`, `Operating cost vs the cheapest schedule (${fmtN(minX)}) — under 1% apart`) : t("Chi phí vận hành (điểm)", "Operating cost (points)")} →</text>
       <text x={L + 8} y={H - B - 8} className="tick">↙ {t("tốt hơn", "better")}</text>
       <text x={14} y={(T + H - B) / 2} textAnchor="middle" className="axis" transform={`rotate(-90 14 ${(T + H - B) / 2})`}>{t("Thiếu tồn an toàn", "Safety-stock shortfall")} →</text>
       {list.front.length > 1 && <path d={path} className="front" />}
@@ -87,9 +87,9 @@ export function TradeoffChart({ alternatives, weights, list, current, displayNam
           label = { y: ly, right: px > W - (narrow ? 130 : 200) };
         }
         const pick = () => onPick(alt.id);
-        return <g key={alt.id} className="point" tabIndex={0} role="button" aria-label={`${displayName(alt.id)}: ${t("chi phí", "cost")} ${fmtN(opsCost(alt, weights))}, ${t("thiếu tồn", "shortfall")} ${alt.metrics.safety_shortfall ?? 0}`}
+        return <g key={alt.id} className="point" tabIndex={0} role="button" aria-label={`${displayName(alt.id)}: ${t("chi phí", "cost")} ${fmtCost(opsCost(alt, weights))}, ${t("thiếu tồn", "shortfall")} ${alt.metrics.safety_shortfall ?? 0}`}
           onClick={pick} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); pick(); } }}>
-          <title>{`${displayName(alt.id)} · ${t("chi phí", "cost")} ${fmtN(opsCost(alt, weights))} · ${t("thiếu tồn", "shortfall")} ${alt.metrics.safety_shortfall ?? 0}${alt.late ? ` · ${alt.late} ${t("đơn trễ", "late orders")}` : ""}`}</title>
+          <title>{`${displayName(alt.id)} · ${t("chi phí", "cost")} ${fmtCost(opsCost(alt, weights))} · ${t("thiếu tồn", "shortfall")} ${alt.metrics.safety_shortfall ?? 0}${alt.late ? ` · ${alt.late} ${t("đơn trễ", "late orders")}` : ""}`}</title>
           <circle cx={px} cy={py} r={main ? (cur ? 8 : 6.5) : cur ? 6 : 4} className={`dot${main ? " dot-main" : ""}${cur ? " dot-current" : ""}`} />
           {label && <text x={px + (label.right ? -10 : 10)} y={label.y} textAnchor={label.right ? "end" : "start"} className={cur ? "label-strong" : "label"}>{displayName(alt.id)}</text>}
         </g>;

@@ -10,16 +10,21 @@ export function formatDuration(minutes: number): string {
   return tr(`${mins} phút`, `${mins} min`);
 }
 
+/** A stored time. The API returns UTC without an offset (SQLite drops it), which the browser would read as local time. */
+export function parseTimestamp(value: string | Date): Date {
+  return new Date(typeof value === "string" && /T[\d:.]+$/.test(value) ? `${value}Z` : value);
+}
+
 export function formatDateTime(value: string | Date): string {
   return new Intl.DateTimeFormat(intlLocale(), {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(new Date(value));
+  }).format(parseTimestamp(value));
 }
 
 /** "5 phút trước" / "hôm qua" for recent times (lists scan faster than with full timestamps); the full date after a week. */
 export function formatRelative(value: string | Date, now = new Date()): string {
-  const seconds = (new Date(value).getTime() - now.getTime()) / 1000;
+  const seconds = (parseTimestamp(value).getTime() - now.getTime()) / 1000;
   const abs = Math.abs(seconds);
   if (abs >= 7 * 86400) return formatDateTime(value);
   const rtf = new Intl.RelativeTimeFormat(intlLocale(), { numeric: "auto" });
@@ -112,21 +117,26 @@ function clockFormat(): Intl.DateTimeFormat {
 }
 
 function dayFormat(): Intl.DateTimeFormat {
-  const locale = intlLocale();
+  const locale = intlLocale() === "en-US" ? "en-GB" : intlLocale();
   let format = dayFormats.get(locale);
   if (!format) dayFormats.set(locale, format = new Intl.DateTimeFormat(locale, { timeZone: "Asia/Ho_Chi_Minh", weekday: "short", day: "2-digit", month: "2-digit" }));
   return format;
 }
 
+/** Weekday, day/month in both languages, like the order lists and work orders: 05/01 must not also read as 1 May. */
+function dayText(date: Date): string {
+  return dayFormat().format(date).replace(/^(\p{L}+),? (?=\d+\/)/u, "$1, ");
+}
+
 /** "14:00 · Th 2, 06/10" — factory-local clock for a minute offset. */
 export function formatClock(origin: string, minute: number): string {
   const date = minuteToDate(origin, minute);
-  return `${clockFormat().format(date)} · ${dayFormat().format(date)}`;
+  return `${clockFormat().format(date)} · ${dayText(date)}`;
 }
 
 /** "Th 2, 06/10" — factory-local day label. */
 export function formatDay(origin: string, minute: number): string {
-  return dayFormat().format(minuteToDate(origin, minute));
+  return dayText(minuteToDate(origin, minute));
 }
 
 /** "14:00" — factory-local time of day. */

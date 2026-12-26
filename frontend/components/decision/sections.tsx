@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { algorithmInfo, familyWhy } from "@/lib/algorithms";
 import {
-  compareScore, fmtN, fmtScore, fmtSeconds, historyOf, hours, lateMinutes, median, movedOperations, opsCost, policyOf, runSeconds, score, signed,
+  compareScore, fmtCost, fmtN, fmtScore, fmtSeconds, historyOf, hours, lateMinutes, median, movedOperations, opsCost, policyOf, runSeconds, score, signed,
   termsOf, tierKeys, tradesVs, type Alternative, type Delivery, type PolicyKey, type Shortlist,
 } from "@/lib/decision";
 import type { DecisionEntry } from "@/lib/decision-log";
@@ -151,7 +151,7 @@ export function AlternativeCards({ ctx, current, decided, onPick, ids, label }: 
               <Metric label={t("Đúng hạn", "On time")} best={isBest(0)}>{ctx.nOrders - alt.late}/{ctx.nOrders}</Metric>
               <Metric label={t("Tổng trễ", "Total lateness")} best={isBest(1)}>{hours(values[1])}</Metric>
               <Metric label={t("Thiếu tồn an toàn", "Safety shortfall")} best={isBest(2)}>{fmtN(values[2])} {t("sp", "units")}</Metric>
-              <Metric label={t("Chi phí vận hành", "Operating cost")} best={isBest(3)}>{fmtN(values[3])}</Metric>
+              <Metric label={t("Chi phí vận hành", "Operating cost")} best={isBest(3)}>{fmtCost(values[3])}</Metric>
             </span>
             <span className="text-[13px] leading-snug text-muted-foreground">{rankReason(ctx, id)}</span>
             <span className="mt-auto flex items-center justify-end gap-2 border-t pt-2.5 text-xs">
@@ -161,7 +161,7 @@ export function AlternativeCards({ ctx, current, decided, onPick, ids, label }: 
           </button>
         );
       })}
-      {best && <p className="col-span-full text-xs text-muted-foreground"><span className="font-semibold text-success">{t("Số màu xanh", "Green figures")}</span> {t("= tốt nhất trong các phương án đề xuất.", "= best among the recommended options.")}</p>}
+      {best && <p className="col-span-full text-xs text-muted-foreground"><span className="font-semibold text-success">{t("Số màu xanh", "Green figures")}</span> {t("= tốt nhất trong các phương án đề xuất.", "= best among the recommended options.")} {t("Chi phí vận hành là điểm có trọng số (ca máy mở, chuẩn bị, tồn dư…), không phải tiền.", "Operating cost is a weighted score (open machine time, setups, extra stock…), not money.")}</p>}
     </div>
   );
 }
@@ -177,7 +177,7 @@ export function StatTiles({ ctx, alt }: { ctx: WorkspaceCtx; alt: Alternative })
     [t("Đúng hạn", "On time"), `${ctx.nOrders - alt.late} / ${ctx.nOrders}`, alt.late ? "danger" : "ok"],
     [t("Tổng trễ", "Total lateness"), hours(lateMinutes(alt, ctx.input)), alt.late ? "danger" : "ok"],
     [t("Thiếu tồn an toàn", "Safety-stock shortfall"), `${fmtN(m.safety_shortfall ?? 0)} ${t("sp", "units")}`, m.safety_shortfall ? "warn" : "ok"],
-    [t("Chi phí vận hành", "Operating cost"), fmtN(opsCost(alt, ctx.weights)), "default"],
+    [t("Chi phí vận hành", "Operating cost"), fmtCost(opsCost(alt, ctx.weights)), "default"],
     [t("Ca máy mở", "Machine shifts open"), String(alt.shifts.size), "default"],
     [t("Thời gian rảnh", "Idle time"), hours(m.idle_minutes ?? 0), "default"],
     [t("Chuẩn bị máy", "Setup"), hours(m.setup_minutes ?? 0), "default"],
@@ -205,7 +205,7 @@ export function DiffCard({ ctx, a, b }: { ctx: WorkspaceCtx; a: Alternative; b: 
     [t("Tổng trễ", "Total lateness"), (x) => lateMinutes(x, ctx.input), hours],
     [t("Trễ theo ưu tiên đơn", "Priority-weighted lateness"), (x) => x.metrics.weighted_tardiness ?? 0],
     [t("Thiếu tồn an toàn", "Safety-stock shortfall"), (x) => x.metrics.safety_shortfall ?? 0],
-    [t("Chi phí vận hành", "Operating cost"), (x) => opsCost(x, ctx.weights)],
+    [t("Chi phí vận hành (điểm)", "Operating cost (points)"), (x) => opsCost(x, ctx.weights)],
     [t("Ca máy mở", "Machine shifts open"), (x) => x.shifts.size],
     [t("Thời gian rảnh", "Idle time"), (x) => x.metrics.idle_minutes ?? 0, hours],
     [t("Chuẩn bị máy", "Setup"), (x) => x.metrics.setup_minutes ?? 0, hours],
@@ -443,7 +443,7 @@ export function RankingTable({ ctx, current, onPick }: { ctx: WorkspaceCtx; curr
           <TableCell className="font-semibold">{alt.label}{ctx.list.name[alt.id] && <span className="block text-xs font-normal text-muted-foreground">{t("đề xuất", "recommended")}: {ctx.list.name[alt.id]}</span>}{ctx.list.dominatedBy[alt.id] && <span className="block text-xs font-normal text-muted-foreground">{t("kém hơn", "dominated by")} “{ctx.displayName(ctx.list.dominatedBy[alt.id])}”</span>}</TableCell>
           <TableCell className={N}>{index + 1}</TableCell>
           <TableCell className={cn(N, index === 0 && "font-semibold text-success")}>{fmtScore(score(alt, ctx.weights, ctx.policy), ctx.policy)}</TableCell>
-          <TableCell className={N}>{alt.late}</TableCell><TableCell className={N}>{fmtN(alt.metrics.safety_shortfall ?? 0)}</TableCell><TableCell className={N}>{fmtN(opsCost(alt, ctx.weights))}</TableCell>
+          <TableCell className={N}>{alt.late}</TableCell><TableCell className={N}>{fmtN(alt.metrics.safety_shortfall ?? 0)}</TableCell><TableCell className={N}>{fmtCost(opsCost(alt, ctx.weights))}</TableCell>
           <TableCell className={N}>{alt.shifts.size}</TableCell><TableCell className={N}>{hours(alt.metrics.idle_minutes ?? 0)}</TableCell><TableCell>{formatClock(ctx.origin, alt.metrics.makespan ?? 0)}</TableCell>
           <TableCell className={N}>{fmtSeconds(runSeconds(alt.run))}</TableCell><TableCell className="text-xs text-muted-foreground">{solverStatusLabel(alt.run.solver_status)}</TableCell>
         </TableRow>

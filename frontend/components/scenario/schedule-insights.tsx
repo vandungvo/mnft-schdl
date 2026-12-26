@@ -9,10 +9,10 @@ import { useI18n } from "@/components/i18n-provider";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { fmtN, hours, isPlannerRun, lateMinutes, opsCost, type Alternative } from "@/lib/decision";
+import { fmtCost, fmtN, hours, isPlannerRun, lateMinutes, opsCost, type Alternative } from "@/lib/decision";
 import type { DecisionEntry } from "@/lib/decision-log";
 import { explainOrder, machineLoad, optimiserVerdict, type Cause } from "@/lib/explain";
-import { formatClock, formatDay, formatDuration, formatNumber, productLabel, runLabel, stageLabel } from "@/lib/format";
+import { formatClock, formatDay, formatDuration, formatNumber, parseTimestamp, productLabel, runLabel, stageLabel } from "@/lib/format";
 import { tr as t2 } from "@/lib/locale";
 import { plantOf } from "@/lib/plant";
 import { cn } from "@/lib/utils";
@@ -134,7 +134,7 @@ export function differenceNote(ctx: WorkspaceCtx): string | null {
     { name: ["số đơn trễ", "late orders"], values: shown.map((alt) => alt.late), fmt: (v) => fmtN(v) },
     { name: ["tổng trễ", "total lateness"], values: shown.map((alt) => lateMinutes(alt, ctx.input)), fmt: hours },
     { name: ["thiếu tồn an toàn", "safety shortfall"], values: shown.map((alt) => alt.metrics.safety_shortfall ?? 0), fmt: (v) => `${fmtN(v)} ${t2("sp", "units")}` },
-    { name: ["chi phí vận hành", "operating cost"], values: shown.map((alt) => opsCost(alt, ctx.weights)), fmt: fmtN },
+    { name: ["chi phí vận hành", "operating cost"], values: shown.map((alt) => opsCost(alt, ctx.weights)), fmt: fmtCost },
   ];
   const same: string[] = [], differ: string[] = [];
   for (const axis of axes) {
@@ -156,8 +156,8 @@ export function PeriodMetrics({ ctx, entries }: { ctx: WorkspaceCtx; entries: De
   const { t } = useI18n();
   const runs = ctx.alts.map((alt) => alt.run);
   if (!runs.length) return null;
-  const first = Math.min(...runs.map((run) => new Date(run.created_at).getTime()));
-  const decided = entries.length ? new Date(entries[0].at).getTime() : null;
+  const first = Math.min(...runs.map((run) => parseTimestamp(run.created_at).getTime()));
+  const decided = entries.length ? parseTimestamp(entries[0].at).getTime() : null;
   const manual = ctx.alts.filter((alt) => isPlannerRun(alt.algorithm)).length;
   const verdict = optimiserVerdict(ctx.alts, ctx.weights, ctx.policy);
   const minutes = decided != null ? Math.max(0, (decided - first) / 60_000) : null;

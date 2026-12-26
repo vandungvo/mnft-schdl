@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorState, SkeletonTable } from "@/components/ui-states";
 import { listAuditEvents } from "@/lib/api";
-import { formatDate, formatDateTime, stageLabel } from "@/lib/format";
+import { formatDate, formatDateTime, parseTimestamp, stageLabel } from "@/lib/format";
 import { AUDIT_LABELS, auditTab, type MdTab } from "@/lib/master-data";
 import type { AuditEvent, ScheduleRunSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -33,7 +33,7 @@ export function HistorySection({ runs, go }: { runs: ScheduleRunSummary[] | unde
   const events = (audit.data?.items ?? []).filter((event) => kind === "all" || kindOf(event.action) === kind);
   const groups = new Map<string, AuditEvent[]>();
   for (const event of events) {
-    const day = formatDate(new Date(event.created_at));
+    const day = formatDate(parseTimestamp(event.created_at));
     groups.set(day, [...(groups.get(day) ?? []), event]);
   }
   const kinds: Array<[Kind, string]> = [["all", t("Tất cả", "All")], ["dataset", t("Bộ dữ liệu", "Dataset")], ["products", t("Sản phẩm", "Products")], ["btp", t("BTP", "Semi-finished")], ["machines", t("Máy", "Machines")], ["orders", t("Đơn hàng", "Orders")]];

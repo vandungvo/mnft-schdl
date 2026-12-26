@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ApiError, apiErrorMessage, optimizeScheduleEdit, previewScheduleEdit, saveScheduleEdit } from "@/lib/api";
-import { activeShifts, fmtN, hours, opsCostOf, type Alternative } from "@/lib/decision";
+import { activeShifts, deliveriesOf, fmtCost, fmtN, hours, opsCostOf, type Alternative } from "@/lib/decision";
 import { formatClock, formatDay, formatDuration, formatHour, itemLabel, nowMinute, productLabel, runLabel, stageLabel } from "@/lib/format";
 import type { ScheduleEditIssue, ScheduleEditRequest, ScheduleOperation, SchedulingInputV5 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -113,6 +113,8 @@ export function ScheduleEditor({ ctx, base, onCancel, onSaved, onQueued }: {
   const result = dirty ? preview.data : undefined;
   const operations = result?.operations.length ? result.operations : base.run.operations;
   const changed = useMemo(() => new Set(result?.changes.map((c) => c.run) ?? []), [result]);
+  // Of the edited schedule, so "colour by lateness" and the delivery marks follow every drag.
+  const deliveries = useMemo(() => deliveriesOf(input, operations), [input, operations]);
   const opOf = (lot: string) => operations.find((op) => op.lot === lot) ?? base.run.operations.find((op) => op.lot === lot);
   const original = (lot: string) => base.run.operations.find((op) => op.lot === lot);
 
@@ -235,13 +237,13 @@ export function ScheduleEditor({ ctx, base, onCancel, onSaved, onQueued }: {
         <p className="rounded-lg border bg-surface-2 px-3 py-2 text-sm">
           {shiftChanges.closed.length > 0 && <>{t(`Bản sửa tắt ${shiftChanges.closed.length} ca`, `The edit closes ${shiftChanges.closed.length} shift(s)`)}: <b>{shiftChanges.closed.slice(0, 4).join("; ")}</b>{shiftChanges.closed.length > 4 ? "…" : ""}. </>}
           {shiftChanges.opened.length > 0 && <>{t(`Mở thêm ${shiftChanges.opened.length} ca`, `Opens ${shiftChanges.opened.length} more shift(s)`)}: <b>{shiftChanges.opened.slice(0, 4).join("; ")}</b>{shiftChanges.opened.length > 4 ? "…" : ""}. </>}
-          {delta && delta.cost !== 0 && <span className={delta.cost < 0 ? "text-success" : "text-warning"}>{delta.cost < 0 ? t(`Chi phí vận hành giảm ${fmtN(-delta.cost)}.`, `Operating cost down ${fmtN(-delta.cost)}.`) : t(`Chi phí vận hành tăng ${fmtN(delta.cost)}.`, `Operating cost up ${fmtN(delta.cost)}.`)}</span>}
+          {delta && delta.cost !== 0 && <span className={delta.cost < 0 ? "text-success" : "text-warning"}>{delta.cost < 0 ? t(`Chi phí vận hành giảm ${fmtCost(-delta.cost)}.`, `Operating cost down ${fmtCost(-delta.cost)}.`) : t(`Chi phí vận hành tăng ${fmtCost(delta.cost)}.`, `Operating cost up ${fmtCost(delta.cost)}.`)}</span>}
         </p>
       )}
 
       <div className="grid min-w-0 gap-4 2xl:grid-cols-[minmax(0,1fr)_340px]">
         <Panel flush className="min-w-0">
-          <ScheduleGantt operations={operations} input={ctx.input} origin={ctx.origin} horizon={base.run.horizon_minutes}
+          <ScheduleGantt operations={operations} input={ctx.input} origin={ctx.origin} horizon={base.run.horizon_minutes} deliveries={deliveries}
             compare={dirty ? { operations: base.run.operations, label: t("bản gốc", "the original"), original: true } : null}
             edit={{ selected, changed, locked, onSelect: setSelected, onDrop, canDrop: (lot, machine) => eligible(lot).includes(machine) }} />
         </Panel>
@@ -329,7 +331,7 @@ function EditSummary({ checking, valid, delta }: { checking: boolean; valid: boo
   if (checking && !delta) return <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" />{t("Đang kiểm tra…", "Checking…")}</span>;
   const part = (label: string, value: number, show: (v: number) => string) => value === 0 ? null
     : <span key={label} className={value < 0 ? "text-success" : "text-warning"}>{label} {value > 0 ? "+" : "−"}{show(Math.abs(value))}</span>;
-  const parts = delta ? [part(t("Trễ", "Late"), delta.late, hours), part(t("Thiếu tồn", "Shortfall"), delta.shortfall, fmtN), part(t("Chi phí", "Cost"), delta.cost, fmtN)].filter(Boolean) : [];
+  const parts = delta ? [part(t("Trễ", "Late"), delta.late, hours), part(t("Thiếu tồn", "Shortfall"), delta.shortfall, fmtN), part(t("Chi phí", "Cost"), delta.cost, fmtCost)].filter(Boolean) : [];
   return (
     <span className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium tabular-nums", checking && "opacity-60")} aria-live="polite">
       {valid === false ? <span className="flex items-center gap-1 text-destructive"><AlertTriangle className="size-3.5" />{t("Chưa hợp lệ", "Not valid")}</span>
@@ -372,7 +374,7 @@ function Impact({ ctx, base, metrics, checking }: { ctx: WorkspaceCtx; base: Alt
     { label: t("Đúng hạn", "On time"), before: n - (m0.late_orders ?? 0), after: metrics ? n - (metrics.late_orders ?? 0) : null, show: (v) => `${v}/${n}`, higherIsBetter: true },
     { label: t("Tổng trễ", "Total lateness"), before: m0.total_tardiness ?? 0, after: metrics?.total_tardiness ?? null, show: hours },
     { label: t("Thiếu tồn an toàn", "Safety shortfall"), before: m0.safety_shortfall ?? 0, after: metrics?.safety_shortfall ?? null, show: (v) => `${fmtN(v)} ${t("sp", "units")}` },
-    { label: t("Chi phí vận hành", "Operating cost"), before: opsCostOf(m0, ctx.weights), after: metrics ? opsCostOf(metrics, ctx.weights) : null, show: fmtN },
+    { label: t("Chi phí vận hành", "Operating cost"), before: opsCostOf(m0, ctx.weights), after: metrics ? opsCostOf(metrics, ctx.weights) : null, show: fmtCost },
     { label: t("Ca máy mở", "Machine shifts open"), before: m0.activated_shifts ?? base.shifts.size, after: metrics?.activated_shifts ?? null, show: fmtN },
   ];
   return (

@@ -79,7 +79,7 @@ function NextStep({ period, goTab }: { period: PeriodDetail; goTab: (tab: string
   return (
     <div role="status" className={cn("flex flex-col items-start gap-x-3 gap-y-1.5 rounded-lg border px-3.5 py-1.5 text-sm sm:flex-row sm:items-center", tones[tone])}>
       <span className="flex min-w-0 flex-1 items-start gap-3"><Icon className="mt-0.5 size-4 shrink-0" /><span className="min-w-0">{text}</span></span>
-      {action && <Button size="sm" variant={tone === "info" ? "default" : "outline"} className="h-7 bg-card/60" onClick={() => goTab(action[0])}>{action[1]}<ArrowRight /></Button>}
+      {action && <Button size="sm" variant={tone === "info" ? "default" : "outline"} className={cn("h-7", tone !== "info" && "bg-card/60")} onClick={() => goTab(action[0])}>{action[1]}<ArrowRight /></Button>}
     </div>
   );
 }

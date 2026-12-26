@@ -35,7 +35,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ErrorState, SkeletonCards, SkeletonTable } from "@/components/ui-states";
 import { algorithmInfo } from "@/lib/algorithms";
 import { ApiError, apiErrorMessage, deleteMasterDataset, getMasterDataset, getScheduleRun, listAllScheduleRuns, replaceMasterDataset } from "@/lib/api";
-import { deliveriesOf, fmtN, fmtScore, hours, lateMinutes, opsCost, policyOf, score, shortlist, toAlternative, type Alternative } from "@/lib/decision";
+import { deliveriesOf, fmtCost, fmtN, fmtScore, hours, lateMinutes, opsCost, policyOf, score, shortlist, toAlternative, type Alternative } from "@/lib/decision";
 import { useDecisionLog } from "@/lib/decision-log";
 import { readScheduleInputFile } from "@/lib/files";
 import { formatDateTime, formatDay, formatInputName } from "@/lib/format";
@@ -467,7 +467,7 @@ export function ScenarioWorkspace({ id, embed }: { id: string; embed?: Workspace
               [t("Đúng hạn", "On time"), `${ctx.nOrders - current.late}/${ctx.nOrders}`, current.late > 0],
               [t("Tổng trễ", "Lateness"), hours(lateMinutes(current, input)), current.late > 0],
               [t("Thiếu tồn", "Shortfall"), fmtN(current.metrics.safety_shortfall ?? 0), (current.metrics.safety_shortfall ?? 0) > 0],
-              [t("Chi phí", "Cost"), fmtN(opsCost(current, weights))],
+              [t("Chi phí", "Cost"), fmtCost(opsCost(current, weights))],
             ]} />
         )}
 

@@ -144,7 +144,7 @@ export function tradesVs(alt: Alternative, ref: Alternative, weights: Record<str
   const axes: Array<[number, number, (a: number, b: number) => [string, string]]> = [
     [alt.metrics.weighted_tardiness ?? 0, ref.metrics.weighted_tardiness ?? 0, (a, b) => [tr(`trễ theo ưu tiên đơn ít hơn ${pct(a, b)}`, `${pct(a, b)} less priority-weighted lateness`), tr(`trễ theo ưu tiên đơn nhiều hơn ${pct(a, b)}`, `${pct(a, b)} more priority-weighted lateness`)]],
     [alt.metrics.safety_shortfall ?? 0, ref.metrics.safety_shortfall ?? 0, (a, b) => [tr(`thiếu tồn ít hơn ${units(a, b)} sp`, `${units(a, b)} fewer units short`), tr(`thiếu tồn nhiều hơn ${units(a, b)} sp`, `${units(a, b)} more units short`)]],
-    [opsCost(alt, weights), opsCost(ref, weights), (a, b) => [tr(`rẻ hơn ${pct(a, b)}`, `${pct(a, b)} cheaper`), tr(`đắt hơn ${pct(a, b)}`, `${pct(a, b)} costlier`)]],
+    [opsCost(alt, weights), opsCost(ref, weights), (a, b) => [tr(`chi phí vận hành thấp hơn ${pct(a, b)}`, `${pct(a, b)} lower operating cost`), tr(`chi phí vận hành cao hơn ${pct(a, b)}`, `${pct(a, b)} higher operating cost`)]],
   ];
   for (const [a, b, phrase] of axes) {
     if (Math.round(a) === Math.round(b)) continue;
@@ -293,6 +293,8 @@ function numberFormat(): Intl.NumberFormat {
 const decimal = (value: number, digits: number) => new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 
 export const fmtN = (value: number) => numberFormat().format(Math.round(value));
+/** Operating cost is a weighted score, not money: always shown with its unit. */
+export const fmtCost = (value: number) => `${fmtN(value)} ${tr("điểm", "pts")}`;
 export const signed = (value: number) => (value > 0 ? "+" : value < 0 ? "−" : "±") + fmtN(Math.abs(value));
 
 export function fmtSeconds(value: number | null | undefined): string {
