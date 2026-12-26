@@ -319,9 +319,26 @@ export function ScheduleGantt({ operations, input, origin, horizon, deliveries, 
         </div>
         {legend}
       </div>
-      <div ref={scroller} className="overflow-x-auto border-t bg-card" onMouseLeave={() => setTip(null)}>
-        <svg width={LEFT + plotWidth + 16} height={height} role="group" aria-label={t(`Biểu đồ Gantt: ${operations.length} lượt trên ${machines.length} máy`, `Gantt chart: ${operations.length} operations on ${machines.length} machines`)}
-          className={cn("viz block", lit && "is-dimmed", edit && "is-editable", dragging && "is-dragging")}
+      <div ref={scroller} className="overflow-x-auto border-t bg-card" style={{ scrollPaddingLeft: LEFT }} onMouseLeave={() => setTip(null)}>
+        <div className="flex w-max">
+        {/* Row names stay in view while the chart scrolls sideways; the chart slides underneath them. */}
+        <svg width={LEFT} height={height} className="viz sticky left-0 z-10 block shrink-0 border-r bg-card">
+          {machines.map((machine, index) => {
+            const y = TOP + index * ROW;
+            const def = plant?.machine(machine);
+            const ratio = load.get(machine);
+            return <g key={machine}>
+              <text x={6} y={y + ROW / 2 - 1} className="g-machine">{machine}</text>
+              {def && <text x={6} y={y + ROW / 2 + 13} className="g-stage">{stageLabel(def.stage)}{def.continuous ? " · 24/7" : ""}
+                {ratio != null && <tspan className={cn("g-util", ratio >= 0.9 && "is-high")}> · {Math.round(ratio * 100)}%</tspan>}
+                <title>{t("Phần trăm = thời gian máy bận (cả chuẩn bị, bảo trì) trên thời gian ca cả kỳ", "Percentage = busy time (setup and maintenance included) over rostered time for the period")}</title>
+              </text>}
+            </g>;
+          })}
+          {ships.length > 0 && <text x={6} y={rowsBottom + 18} className="g-machine">{t("Giao hàng", "Deliveries")}</text>}
+        </svg>
+        <svg width={LEFT + plotWidth + 16} height={height} style={{ marginLeft: -LEFT }} role="group" aria-label={t(`Biểu đồ Gantt: ${operations.length} lượt trên ${machines.length} máy`, `Gantt chart: ${operations.length} operations on ${machines.length} machines`)}
+          className={cn("viz block shrink-0", lit && "is-dimmed", edit && "is-editable", dragging && "is-dragging")}
           onPointerMove={edit ? moveDrag : undefined} onPointerUp={edit ? endDrag : undefined} onPointerCancel={() => setDrag(null)}>
           <defs>
             <pattern id="gantt-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -337,7 +354,6 @@ export function ScheduleGantt({ operations, input, origin, horizon, deliveries, 
           {machines.map((machine, index) => {
             const y = TOP + index * ROW;
             const def = plant?.machine(machine);
-            const ratio = load.get(machine);
             return <g key={machine}>
               {index > 0 && <line x1={LEFT} x2={LEFT + plotWidth} y1={y} y2={y} className="g-row" />}
               {def?.continuous && <rect x={x(0)} y={y + 3} width={Math.max(1, x(plant!.horizon) - x(0))} height={ROW - 6} rx={3} className="g-shift"><title>{t("Chạy liên tục 24/7 (không theo ca)", "Runs around the clock (no shifts)")}</title></rect>}
@@ -345,11 +361,6 @@ export function ScheduleGantt({ operations, input, origin, horizon, deliveries, 
               {(def?.downtime ?? []).map(([a, z]) => <rect key={`d${a}`} x={x(a)} y={y + 3} width={Math.max(1, x(z) - x(a))} height={ROW - 6} rx={3} className="g-down"><title>{`${t("Dừng máy", "Downtime")} ${formatClock(origin, a)} → ${formatClock(origin, z)}`}</title></rect>)}
               {compare && compareShifts.filter((s) => s.machine === machine && !mine.has(shiftKey(s))).map((s) => <rect key={`t${s.shift}`} x={x(s.start) + 1} y={y + 4} width={Math.max(1, x(s.end) - x(s.start) - 2)} height={ROW - 8} rx={3} className="g-only-theirs" />)}
               {compare && shifts.filter((s) => s.machine === machine && !theirs.has(shiftKey(s))).map((s) => <rect key={`m${s.shift}`} x={x(s.start) + 1} y={y + 4} width={Math.max(1, x(s.end) - x(s.start) - 2)} height={ROW - 8} rx={3} className="g-only-mine" />)}
-              <text x={6} y={y + ROW / 2 - 1} className="g-machine">{machine}</text>
-              {def && <text x={6} y={y + ROW / 2 + 13} className="g-stage">{stageLabel(def.stage)}{def.continuous ? " · 24/7" : ""}
-                {ratio != null && <tspan className={cn("g-util", ratio >= 0.9 && "is-high")}> · {Math.round(ratio * 100)}%</tspan>}
-                <title>{t("Phần trăm = thời gian máy bận (cả chuẩn bị, bảo trì) trên thời gian ca cả kỳ", "Percentage = busy time (setup and maintenance included) over rostered time for the period")}</title>
-              </text>}
             </g>;
           })}
           {ticks.map((t) => {
@@ -409,7 +420,6 @@ export function ScheduleGantt({ operations, input, origin, horizon, deliveries, 
             <text x={x(now) + 4} y={TOP - 12} className="g-now-label">{t("Bây giờ", "Now")}</text>
           </g>}
           {ships.length > 0 && <g>
-            <text x={6} y={rowsBottom + 18} className="g-machine">{t("Giao hàng", "Deliveries")}</text>
             {ships.map((d) => {
               const ly = rowsBottom + 14 + d.lane * 13;
               const late = d.tardiness > 0;
@@ -427,6 +437,7 @@ export function ScheduleGantt({ operations, input, origin, horizon, deliveries, 
             })}
           </g>}
         </svg>
+        </div>
       </div>
       {edit ? <p className="px-4 pt-2.5 pb-3.5 text-[13px] text-muted-foreground">{t("Kéo một thanh sang máy khác hoặc sang giờ khác (bước 15 phút); bấm hoặc Enter để chọn lượt và sửa trong bảng chi tiết lượt. Nhấn ? để xem phím tắt.", "Drag a bar to another machine or time (15-minute steps); click or press Enter to select a run and edit it in the run panel. Press ? for shortcuts.")}</p>
       : <p className="px-4 pt-2.5 pb-3.5 text-[13px] text-muted-foreground">{t("Rê chuột lên thanh để xem chi tiết; bấm thanh để làm nổi cả dòng sản phẩm; bấm mốc giao hàng để xem các lượt cấp cho đơn đó. Phím ← → chuyển lượt, ? xem phím tắt.", "Hover a bar for details; click it to highlight its product line; click a delivery to see the runs that feed that order. ← → move between runs, ? shows shortcuts.")}{highlight && !focusOrder && <> {t("Đang làm nổi dòng", "Highlighting line")} <b>{highlight}</b> · <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setHighlight(null)}>{t("bỏ làm nổi", "clear highlight")}</button></>}</p>}
